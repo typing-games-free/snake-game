@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Snake Game - Free Typing Game</title>
+<meta name="description" content="Sharpen your reflexes and typing skills with the classic Snake Game. Steer with the keys around the snake, left hand or right hand.">
+<style>
+:root{
+  --bar:#101a17;--bg:#14201c;--green:#7ed957;--green-d:#3d8f2a;--red:#e5483c;--ink:#10201a;--mute:#b9cbc3;
+  --sans:"Avenir Next","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1210;font-family:var(--sans);color:#fff}
+#stage{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;background:var(--bg);overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas{position:absolute;left:0;top:0;width:960px;height:540px;display:block}
+button{font-family:inherit}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+#hud{position:absolute;left:0;top:0;width:960px;height:60px;display:flex;align-items:center;padding:0 16px;gap:22px}
+.st{font-size:14px;color:var(--mute)}
+.st b{color:#fff;font-size:22px;margin-left:6px}
+.hr{margin-left:auto;display:flex;gap:8px;align-items:center}
+.hb{background:#25382f;color:#fff;border:2px solid transparent;border-radius:8px;padding:8px 12px;font-weight:700;font-size:13px;cursor:pointer}
+.hb:hover{background:#31493d}
+.hb.on{background:var(--green);color:var(--ink)}
+
+.btn{font:800 24px var(--sans);padding:14px 44px;border-radius:999px;border:0;background:var(--green);color:var(--ink);box-shadow:0 6px 0 var(--green-d);cursor:pointer}
+.btn:hover{filter:brightness(1.07)}
+.btn:active{transform:translateY(5px);box-shadow:0 1px 0 var(--green-d)}
+
+#ov{display:none;position:absolute;left:0;top:60px;width:960px;height:480px;background:rgba(10,18,15,.78);align-items:center;justify-content:center;z-index:20}
+.card{background:#f1f6ee;color:var(--ink);border-radius:16px;padding:28px 48px 30px;text-align:center;min-width:380px;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.card h2{margin:0 0 8px;font-size:36px}
+.card p{margin:4px 0 18px;font-size:18px}
+.card b{font-size:22px}
+
+#start{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,#1f3a2e,var(--bg) 70%);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#start svg{width:300px;height:130px;margin-bottom:4px}
+#start h1{margin:0;font-size:68px;line-height:1.1;letter-spacing:.5px}
+.site{display:inline-block;margin:14px 0 26px;font-size:30px;font-weight:800;color:var(--green);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+.site:hover{color:#b6f27a}
+#start p{margin:22px 0 0;font-size:17px;color:var(--mute)}
+#start kbd{display:inline-block;min-width:26px;padding:3px 7px;margin:0 2px;border-radius:6px;background:#f1f6ee;color:var(--ink);font:700 15px var(--sans)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1920" height="1080"></canvas>
+
+  <div id="hud">
+    <div class="st">Score<b id="hScore">0</b></div>
+    <div class="st">Best<b id="hBest">0</b></div>
+    <div class="st">Level<b id="hLevel">1</b></div>
+    <div class="hr">
+      <button class="hb on" id="bLeft" type="button">Left hand</button>
+      <button class="hb" id="bRight" type="button">Right hand</button>
+      <button class="hb" id="bMusic" type="button">Music: On</button>
+      <button class="hb" id="bRestart" type="button">Restart</button>
+    </div>
+  </div>
+
+  <div id="ov"></div>
+
+  <div id="start">
+    <svg viewBox="0 0 300 130" aria-hidden="true">
+      <path d="M20 95 C60 95 60 40 100 40 S150 100 190 100 S240 45 270 45" fill="none" stroke="#3d8f2a" stroke-width="30" stroke-linecap="round"/>
+      <path d="M20 95 C60 95 60 40 100 40 S150 100 190 100 S240 45 270 45" fill="none" stroke="#7ed957" stroke-width="22" stroke-linecap="round"/>
+      <circle cx="274" cy="38" r="4" fill="#fff"/><circle cx="275" cy="38" r="2" fill="#10201a"/>
+      <circle cx="274" cy="54" r="4" fill="#fff"/><circle cx="275" cy="54" r="2" fill="#10201a"/>
+      <circle cx="226" cy="22" r="11" fill="#e5483c"/><path d="M226 12 q6 -8 12 -4 q-4 7 -12 4z" fill="#5ac04a"/>
+    </svg>
+    <h1>The Snake Game</h1>
+    <a class="site" href="https://typinggamesfree.io/" target="_blank" rel="noopener">Typing Games Free</a>
+    <button class="btn" id="bPlay" type="button">PLAY</button>
+    <p>Steer with <kbd>E</kbd><kbd>S</kbd><kbd>D</kbd><kbd>F</kbd> or <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd>. Use either hand, any time.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var COLS = 32, ROWS = 16, CELL = 30, OY = 60, W = 960, H = 540, S = 2;
+  var $ = function (q) { return document.querySelector(q); };
+  var stage = $("#stage"), cv = $("#cv"), ctx = cv.getContext("2d"), ov = $("#ov"), startEl = $("#start");
+
+  function fit() {
+    var s = Math.min(innerWidth / W, innerHeight / H);
+    stage.style.transform = "scale(" + s + ")";
+    stage.style.left = ((innerWidth - W * s) / 2) + "px";
+    stage.style.top = ((innerHeight - H * s) / 2) + "px";
+  }
+  addEventListener("resize", fit); fit();
+
+  /* ---------- keys: left hand E S D F, right hand I J K L (both always work) ---------- */
+  var KEYDIR = { e: "up", s: "left", d: "down", f: "right", i: "up", j: "left", k: "down", l: "right" };
+  var VEC = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+  var LABELS = {
+    left: { up: "E", left: "S", down: "D", right: "F" },
+    right: { up: "I", left: "J", down: "K", right: "L" }
+  };
+
+  /* ---------- state ---------- */
+  var state = "start";       // start | ready | play | pause | over
+  var snake, dir, queue, food, obstacles, score, level, eaten, interval, acc, lastT;
+  var hand = "left", musicOn = true, banner = null, best = 0;
+  try { best = parseInt(localStorage.getItem("snakeBest"), 10) || 0; } catch (e) {}
+
+  function cellFree(x, y) {
+    var i;
+    for (i = 0; i < snake.length; i++) if (snake[i].x === x && snake[i].y === y) return false;
+    for (i = 0; i < obstacles.length; i++) if (obstacles[i].x === x && obstacles[i].y === y) return false;
+    return !(food && food.x === x && food.y === y);
+  }
+  function placeFood() {
+    var x, y, n = 0;
+    do { x = (Math.random() * COLS) | 0; y = (Math.random() * ROWS) | 0; n++; } while (!cellFree(x, y) && n < 2000);
+    food = { x: x, y: y };
+  }
+  function placeObstacles() {
+    var want = Math.min(18, (level - 1) * 3), h = snake[0], list = [], n = 0;
+    obstacles = [];
+    var savedFood = food; food = null;
+    while (list.length < want && n < 4000) {
+      n++;
+      var x = (Math.random() * COLS) | 0, y = (Math.random() * ROWS) | 0;
+      if (Math.abs(x - h.x) + Math.abs(y - h.y) < 6) continue;
+      if (!cellFree(x, y) || (savedFood && savedFood.x === x && savedFood.y === y)) continue;
+      obstacles.push({ x: x, y: y }); list.push(1);
+    }
+    food = savedFood;
+  }
+  function reset() {
+    snake = [{ x: 8, y: 8 }, { x: 7, y: 8 }, { x: 6, y: 8 }];
+    dir = VEC.right; queue = [];
+    score = 0; level = 1; eaten = 0; interval = 150; acc = 0; banner = null;
+    obstacles = []; food = null; placeFood();
+    updateHud();
+  }
+  function updateHud() {
+    $("#hScore").textContent = score; $("#hBest").textContent = best; $("#hLevel").textContent = level;
+    $("#bLeft").classList.toggle("on", hand === "left");
+    $("#bRight").classList.toggle("on", hand === "right");
+    $("#bMusic").textContent = "Music: " + (musicOn ? "On" : "Off");
+  }
+
+  /* ---------- audio: chiptune loop + sound effects (Web Audio, no files) ---------- */
+  var ac = null, bus = null, mg = null, sg = null, noiseBuf = null;
+  function audio() {
+    if (!ac) {
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+      var lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 4200;
+      lp.connect(ac.destination);
+      mg = ac.createGain(); mg.gain.value = musicOn ? 0.55 : 0; mg.connect(lp);
+      sg = ac.createGain(); sg.gain.value = 0.9; sg.connect(ac.destination);
+      var len = ac.sampleRate; noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+      var d = noiseBuf.getChannelData(0); for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === "suspended") ac.resume();
+    return ac;
+  }
+  function hz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+  function tone(dest, type, f0, f1, t, dur, vol) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.9);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.03);
+  }
+  function noise(dest, t, dur, freq, vol, type) {
+    var n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    n.buffer = noiseBuf; f.type = type; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(f); f.connect(g); g.connect(dest); n.start(t, Math.random() * 0.5, dur + 0.02);
+  }
+  var BPM = 128, STEP = 60 / BPM / 4, mNext = 0, mStep = 0, mTimer = null;
+  var CH = [
+    { bass: 48, arp: [60, 64, 67, 64] }, { bass: 45, arp: [57, 60, 64, 60] },
+    { bass: 41, arp: [53, 57, 60, 57] }, { bass: 43, arp: [55, 59, 62, 59] }
+  ];
+  var MEL = [
+    [[76,0,0,0,79,0,76,0,74,0,72,0,74,0,0,0], [72,0,0,0,76,0,72,0,69,0,0,0,72,0,74,0],
+     [77,0,0,0,76,0,74,0,72,0,0,0,69,0,72,0], [74,0,0,0,71,0,74,0,79,0,0,0,74,0,71,0]],
+    [[79,0,76,0,79,0,84,0,83,0,79,0,76,0,0,0], [81,0,79,0,76,0,72,0,76,0,79,0,81,0,0,0],
+     [77,0,81,0,84,0,81,0,79,0,77,0,76,0,74,0], [79,0,0,0,77,0,74,0,71,0,74,0,79,0,0,0]]
+  ];
+  function musicStep(s, t) {
+    var bar = ((s / 16) | 0) % 8, i = s % 16, ch = CH[bar % 4];
+    if (i % 2 === 0) tone(mg, "triangle", hz(i % 4 === 0 ? ch.bass : ch.bass + 12), hz(i % 4 === 0 ? ch.bass : ch.bass + 12), t, STEP * 1.7, 0.2);
+    tone(mg, "square", hz(ch.arp[i % 4]), hz(ch.arp[i % 4]), t, STEP * 0.9, 0.03);
+    var m = MEL[bar < 4 ? 0 : 1][bar % 4][i];
+    if (m) tone(mg, "square", hz(m), hz(m), t, STEP * 3.2, 0.07);
+    if (i % 8 === 0) tone(mg, "sine", 150, 45, t, 0.14, 0.45);
+    if (i === 4 || i === 12) noise(mg, t, 0.09, 1800, 0.16, "highpass");
+    if (i % 2 === 1) noise(mg, t, 0.03, 7000, 0.06, "highpass");
+  }
+  function musicTick() {
+    if (!ac) return;
+    if (mNext < ac.currentTime - 0.2) mNext = ac.currentTime + 0.05;
+    while (mNext < ac.currentTime + 0.15) { musicStep(mStep, mNext); mNext += STEP; mStep = (mStep + 1) % 128; }
+  }
+  function startMusic() {
+    if (!audio() || mTimer) return;
+    mNext = ac.currentTime + 0.08; mStep = 0;
+    mTimer = setInterval(musicTick, 25);
+  }
+  function setMusic(on) {
+    musicOn = on;
+    if (audio()) { mg.gain.setTargetAtTime(on ? 0.55 : 0, ac.currentTime, 0.05); }
+    updateHud();
+  }
+  function sfxEat() { if (!audio()) return; var t = ac.currentTime; tone(sg, "square", 660, 660, t, 0.07, 0.18); tone(sg, "square", 990, 990, t + 0.07, 0.1, 0.18); }
+  function sfxLevel() { if (!audio()) return; var t = ac.currentTime; [523, 659, 784, 1047].forEach(function (f, i) { tone(sg, "triangle", f, f, t + i * 0.09, 0.2, 0.25); }); }
+  function sfxOver() { if (!audio()) return; var t = ac.currentTime; tone(sg, "sawtooth", 440, 70, t, 0.7, 0.22); noise(sg, t, 0.25, 600, 0.2, "lowpass"); }
+  function sfxTurn() { if (!audio()) return; tone(sg, "square", 300, 300, ac.currentTime, 0.025, 0.05); }
+
+  /* ---------- game logic ---------- */
+  function step() {
+    if (queue.length) { var d = queue.shift(); if (!(d.x === -dir.x && d.y === -dir.y)) dir = d; }
+    var h = snake[0], n = { x: h.x + dir.x, y: h.y + dir.y }, i;
+    var eating = food && n.x === food.x && n.y === food.y;
+    if (n.x < 0 || n.x >= COLS || n.y < 0 || n.y >= ROWS) return gameOver();
+    for (i = 0; i < obstacles.length; i++) if (obstacles[i].x === n.x && obstacles[i].y === n.y) return gameOver();
+    var lim = eating ? snake.length : snake.length - 1;
+    for (i = 0; i < lim; i++) if (snake[i].x === n.x && snake[i].y === n.y) return gameOver();
+    snake.unshift(n);
+    if (eating) {
+      eaten++; score += 10 * level;
+      interval = Math.max(65, 150 - eaten * 3);
+      sfxEat();
+      if (eaten % 5 === 0) {
+        level++; sfxLevel();
+        banner = { text: "Level " + level, until: performance.now() + 1400 };
+        food = null; placeObstacles();
+      }
+      placeFood();
+      if (score > best) { best = score; try { localStorage.setItem("snakeBest", best); } catch (e) {} }
+      updateHud();
+    } else snake.pop();
+  }
+  function gameOver() {
+    state = "over"; sfxOver();
+    ov.innerHTML = '<div class="card"><h2>Game Over</h2><p>Score <b>' + score + '</b> &nbsp; Best <b>' + best + '</b></p>' +
+      '<button class="btn" id="bAgain" type="button">Play again</button></div>';
+    ov.style.display = "flex";
+    $("#bAgain").addEventListener("click", restart);
+  }
+  function restart() {
+    ov.style.display = "none"; ov.innerHTML = "";
+    reset(); state = "ready";
+  }
+  function turn(name) {
+    var v = VEC[name], last = queue.length ? queue[queue.length - 1] : dir;
+    if (state === "ready") {
+      if (v.x === -dir.x && v.y === -dir.y) return;
+      state = "play"; lastT = performance.now(); acc = 0; queue.push(v); sfxTurn(); return;
+    }
+    if (state !== "play") return;
+    if ((v.x === last.x && v.y === last.y) || (v.x === -last.x && v.y === -last.y)) return;
+    if (queue.length < 2) { queue.push(v); sfxTurn(); }
+  }
+
+  /* ---------- drawing ---------- */
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function cx(x) { return x * CELL + CELL / 2; }
+  function cy(y) { return OY + y * CELL + CELL / 2; }
+  function msg(text, sub) {
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "800 46px 'Trebuchet MS',system-ui,sans-serif";
+    ctx.lineWidth = 7; ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.strokeText(text, W / 2, OY + 200);
+    ctx.fillStyle = "#fff"; ctx.fillText(text, W / 2, OY + 200);
+    if (sub) { ctx.font = "700 20px 'Trebuchet MS',system-ui,sans-serif"; ctx.fillStyle = "#d6e6dd"; ctx.fillText(sub, W / 2, OY + 245); }
+  }
+  function draw(now) {
+    ctx.setTransform(S, 0, 0, S, 0, 0);
+    ctx.fillStyle = "#101a17"; ctx.fillRect(0, 0, W, OY);
+    var x, y, i;
+    for (y = 0; y < ROWS; y++) for (x = 0; x < COLS; x++) {
+      ctx.fillStyle = (x + y) % 2 ? "#1d2b27" : "#223530";
+      ctx.fillRect(x * CELL, OY + y * CELL, CELL, CELL);
+    }
+    if (!snake) return;
+    // obstacles
+    for (i = 0; i < obstacles.length; i++) {
+      var o = obstacles[i];
+      ctx.fillStyle = "#4f5256"; rr(o.x * CELL + 2, OY + o.y * CELL + 2, CELL - 4, CELL - 4, 5); ctx.fill();
+      ctx.fillStyle = "#7d8186"; rr(o.x * CELL + 4, OY + o.y * CELL + 4, CELL - 8, CELL - 12, 4); ctx.fill();
+    }
+    // food
+    if (food) {
+      var k = 1 + 0.08 * Math.sin(now / 180), fx = cx(food.x), fy = cy(food.y);
+      ctx.fillStyle = "#e5483c"; ctx.beginPath(); ctx.arc(fx, fy + 1, 10.5 * k, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.arc(fx - 3.5, fy - 2.5, 2.6, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = "#5ac04a"; ctx.beginPath(); ctx.ellipse(fx + 4, fy - 10, 5, 2.6, -0.5, 0, 6.2832); ctx.fill();
+    }
+    // snake body (outline then fill, as one continuous tube)
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    [["#3d8f2a", 27], ["#7ed957", 21]].forEach(function (p) {
+      ctx.strokeStyle = p[0]; ctx.lineWidth = p[1]; ctx.beginPath();
+      for (i = 0; i < snake.length; i++) { var px = cx(snake[i].x), py = cy(snake[i].y); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+      if (snake.length === 1) ctx.lineTo(cx(snake[0].x) + 0.01, cy(snake[0].y));
+      ctx.stroke();
+    });
+    // head + eyes
+    var h = snake[0], hx = cx(h.x), hy = cy(h.y), px = -dir.y, py = dir.x;
+    ctx.fillStyle = "#a8ee72"; ctx.beginPath(); ctx.arc(hx, hy, 12, 0, 6.2832); ctx.fill();
+    [-1, 1].forEach(function (sd) {
+      var ex = hx + dir.x * 4 + px * 6 * sd, ey = hy + dir.y * 4 + py * 6 * sd;
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, ey, 4.2, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = "#10201a"; ctx.beginPath(); ctx.arc(ex + dir.x * 1.5, ey + dir.y * 1.5, 2.1, 0, 6.2832); ctx.fill();
+    });
+    // the 4 keys around the snake
+    if (state === "ready" || state === "play" || state === "pause") {
+      var L = LABELS[hand];
+      ["up", "down", "left", "right"].forEach(function (nm) {
+        var v = VEC[nm], kx = h.x + v.x, ky = h.y + v.y;
+        if (kx < 0 || kx >= COLS || ky < 0 || ky >= ROWS) return;
+        ctx.fillStyle = "rgba(241,246,238,.9)"; rr(cx(kx) - 12, cy(ky) - 12, 24, 24, 6); ctx.fill();
+        ctx.fillStyle = "#10201a"; ctx.font = "800 15px 'Trebuchet MS',system-ui,sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(L[nm], cx(kx), cy(ky) + 1);
+      });
+    }
+    if (state === "ready") msg("Press a key to start", hand === "left" ? "E S D F  (or I J K L)" : "I J K L  (or E S D F)");
+    if (state === "pause") msg("Paused", "Press Esc to continue");
+    if (banner && now < banner.until) msg(banner.text, "Faster and trickier!");
+  }
+
+  function frame(now) {
+    if (state === "play") {
+      acc += now - lastT; lastT = now;
+      var guard = 0;
+      while (acc >= interval && state === "play" && guard++ < 5) { acc -= interval; step(); }
+    }
+    draw(now);
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- events ---------- */
+  $("#bPlay").addEventListener("click", function () {
+    audio(); startMusic(); setMusic(true);
+    startEl.style.display = "none";
+    restart();
+  });
+  $("#bLeft").addEventListener("click", function () { hand = "left"; updateHud(); this.blur(); });
+  $("#bRight").addEventListener("click", function () { hand = "right"; updateHud(); this.blur(); });
+  $("#bMusic").addEventListener("click", function () { audio(); startMusic(); setMusic(!musicOn); this.blur(); });
+  $("#bRestart").addEventListener("click", function () { if (state !== "start") restart(); this.blur(); });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === "Escape") {
+      if (state === "play") state = "pause";
+      else if (state === "pause") { state = "play"; lastT = performance.now(); }
+      return;
+    }
+    if (k === "Enter") {
+      if (e.target && e.target.tagName === "A") return;
+      if (state === "start") { e.preventDefault(); $("#bPlay").click(); }
+      else if (state === "over") { e.preventDefault(); restart(); }
+      return;
+    }
+    if (KEYDIR[k]) { e.preventDefault(); turn(KEYDIR[k]); }
+  });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && state === "play") state = "pause"; });
+
+  reset(); updateHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
